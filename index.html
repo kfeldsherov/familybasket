@@ -1,0 +1,60 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f5faf6">
+    <meta name="description" content="Семейная корзина — совместные списки покупок">
+    <title>Семейная корзина</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <header class="header">
+            <div class="logo">🛒 Семейная корзина</div>
+            <button id="profileButton" class="profile-button">👤</button>
+        </header>
+
+        <main>
+            <section id="shoppingSection" class="page active">
+                <div class="welcome">
+                    <h1>Мои покупки</h1>
+                    <p>Всё необходимое для вашей семьи</p>
+                </div>
+                <div class="list-header">
+                    <h2>Мои списки</h2>
+                    <button id="addListButton">+ Новый список</button>
+                </div>
+                <div id="shoppingLists"></div>
+            </section>
+
+            <section id="catalogSection" class="page">
+                <h1>Каталог продуктов</h1>
+                <input id="productSearch" type="search" placeholder="Найти продукт...">
+                <div id="productCategories"></div>
+            </section>
+
+            <section id="historySection" class="page">
+                <h1>История покупок</h1>
+                <div id="purchaseHistory"></div>
+            </section>
+
+            <section id="familySection" class="page">
+                <h1>Моя семья</h1>
+                <div id="familyMembers"></div>
+                <button id="inviteButton">Пригласить участника</button>
+            </section>
+        </main>
+
+        <nav class="bottom-nav">
+            <button data-page="shoppingSection" class="nav-item active">🛒<span>Покупки</span></button>
+            <button data-page="catalogSection" class="nav-item">🥬<span>Каталог</span></button>
+            <button data-page="historySection" class="nav-item">📋<span>История</span></button>
+            <button data-page="familySection" class="nav-item">👨‍👩‍👧<span>Семья</span></button>
+        </nav>
+    </div>
+
+    <script type="module" src="app.js"></script>
+</body>
+</html>
