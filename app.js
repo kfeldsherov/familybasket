@@ -1,4 +1,4 @@
-
+import { supabase } from "./supabase.js";
 const pages = document.querySelectorAll(".page");
 const navItems = document.querySelectorAll(".nav-item");
 
