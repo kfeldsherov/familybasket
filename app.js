@@ -1,4 +1,114 @@
 import { supabase } from "./supabase.js";
+
+// ===== АВТОРИЗАЦИЯ SUPABASE =====
+
+const authSection = document.getElementById("authSection");
+const authEmail = document.getElementById("authEmail");
+const authPassword = document.getElementById("authPassword");
+const authMessage = document.getElementById("authMessage");
+const appRoot = document.getElementById("app");
+
+const appSections = Array.from(appRoot.children)
+    .filter(element => element !== authSection);
+
+function showApp(isLoggedIn) {
+    authSection.style.display = isLoggedIn ? "none" : "block";
+
+    appSections.forEach(element => {
+        element.style.display = isLoggedIn ? "" : "none";
+    });
+}
+
+function showAuthMessage(message) {
+    authMessage.textContent = message;
+}
+
+// Сразу показываем экран авторизации
+showApp(false);
+
+// Регистрация
+document.getElementById("registerButton")
+    .addEventListener("click", async () => {
+
+        const email = authEmail.value.trim();
+        const password = authPassword.value;
+
+        if (!email || password.length < 6) {
+            showAuthMessage("Введите e-mail и пароль минимум из 6 символов.");
+            return;
+        }
+
+        showAuthMessage("Создаём аккаунт...");
+
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                emailRedirectTo: window.location.origin +
+                    window.location.pathname
+            }
+        });
+
+        if (error) {
+            showAuthMessage("Ошибка: " + error.message);
+            return;
+        }
+
+        if (data.session) {
+            showAuthMessage("Регистрация успешна!");
+            showApp(true);
+        } else {
+            showAuthMessage(
+                "Проверьте почту и подтвердите регистрацию."
+            );
+        }
+    });
+
+// Вход
+document.getElementById("loginButton")
+    .addEventListener("click", async () => {
+
+        const email = authEmail.value.trim();
+        const password = authPassword.value;
+
+        if (!email || !password) {
+            showAuthMessage("Введите e-mail и пароль.");
+            return;
+        }
+
+        showAuthMessage("Выполняется вход...");
+
+        const { data, error } =
+            await supabase.auth.signInWithPassword({
+                email,
+                password
+            });
+
+        if (error) {
+            showAuthMessage("Ошибка: " + error.message);
+            return;
+        }
+
+        showAuthMessage("Вы вошли!");
+        showApp(true);
+    });
+
+// Проверяем существующую сессию
+supabase.auth.onAuthStateChange((_event, session) => {
+    showApp(!!session);
+});
+
+supabase.auth.getSession().then(({ data, error }) => {
+    if (error) {
+        showAuthMessage("Ошибка проверки входа.");
+        return;
+    }
+
+    showApp(!!data.session);
+});
+
+// ===== КОНЕЦ АВТОРИЗАЦИИ =====
+
 const pages = document.querySelectorAll(".page");
 const navItems = document.querySelectorAll(".nav-item");
 
