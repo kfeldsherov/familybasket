@@ -12,6 +12,36 @@
 </head>
 <body>
     <div id="app">
+        <section id="authSection" class="auth-section">
+    <div class="card">
+        <h2>🛒 Семейная корзина</h2>
+        <p>Войдите или создайте аккаунт</p>
+
+        <input
+            id="authEmail"
+            type="email"
+            placeholder="Ваш e-mail"
+            autocomplete="email"
+        >
+
+        <input
+            id="authPassword"
+            type="password"
+            placeholder="Пароль (не менее 6 символов)"
+            autocomplete="current-password"
+        >
+
+        <button id="loginButton" class="primary-button">
+            Войти
+        </button>
+
+        <button id="registerButton" class="primary-button">
+            Зарегистрироваться
+        </button>
+
+        <p id="authMessage"></p>
+    </div>
+</section>
         <header class="header">
             <div class="logo">🛒 Семейная корзина</div>
             <button id="profileButton" class="profile-button">👤</button>
