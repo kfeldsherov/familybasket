@@ -806,10 +806,20 @@ function renderProducts(listId, container) {
         removeButton.onclick = async () => {
             if (!confirm("Удалить этот товар?")) return;
 
-            const { error } = await supabase
-                .from("shopping_list_items")
-                .delete()
-                .eq("id", product.id);
+            const { error: itemsError } = await supabase
+    .from("shopping_list_items")
+    .delete()
+    .eq("list_id", list.id);
+
+if (itemsError) {
+    errorMessage(itemsError);
+    return;
+}
+
+const { error } = await supabase
+    .from("shopping_lists")
+    .delete()
+    .eq("id", list.id);
 
             if (error) {
                 errorMessage(error);
