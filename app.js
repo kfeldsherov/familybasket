@@ -1,3 +1,4 @@
+
 import { supabase } from "./supabase.js";
 
 // ==========================================
@@ -19,6 +20,7 @@ const inviteButton = $("inviteButton");
 const profileButton = $("profileButton");
 
 let currentUser = null;
+let currentProfileName = "";
 let activeFamilyId = null;
 let families = [];
 let shoppingLists = [];
@@ -67,6 +69,81 @@ function makeButton(text, className, handler) {
     button.type = "button";
     button.addEventListener("click", handler);
     return button;
+}
+
+// ------------------------------------------
+// ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ
+// ------------------------------------------
+
+function updateProfileButton() {
+    profileButton.textContent = "👤";
+    profileButton.title = currentProfileName
+        ? "Профиль: " + currentProfileName
+        : "Мой профиль";
+}
+
+async function loadMyProfile() {
+    const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .eq("id", currentUser.id)
+        .maybeSingle();
+
+    if (error) {
+        console.error("Ошибка загрузки профиля:", error);
+        return;
+    }
+
+    currentProfileName = data?.full_name?.trim() || "";
+    updateProfileButton();
+
+    if (!currentProfileName) {
+        await editProfileName();
+    }
+}
+
+async function editProfileName() {
+    const name = prompt(
+        "Как вас называть? Укажите только имя:",
+        currentProfileName
+    );
+
+    if (name === null) return;
+
+    const cleanName = name.trim().replace(/\s+/g, " ");
+
+    if (!cleanName) {
+        alert("Имя не может быть пустым.");
+        return;
+    }
+
+    if (cleanName.length > 40) {
+        alert("Имя должно содержать не более 40 символов.");
+        return;
+    }
+
+    const { error } = await supabase
+        .from("profiles")
+        .upsert({
+            id: currentUser.id,
+            full_name: cleanName
+        }, {
+            onConflict: "id"
+        });
+
+    if (error) {
+        errorMessage(error);
+        return;
+    }
+
+    currentProfileName = cleanName;
+    updateProfileButton();
+
+    if ($("familySection").classList.contains("active")) {
+        await loadFamilyMembers();
+    }
+
+    alert("Имя сохранено!");
 }
 
 // ------------------------------------------
@@ -143,7 +220,10 @@ $("loginButton").addEventListener("click", async () => {
 
     message("Выполняется вход...");
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+    });
 
     if (error) {
         message(error.message);
@@ -155,22 +235,38 @@ $("loginButton").addEventListener("click", async () => {
 });
 
 // ------------------------------------------
-// ВЫХОД И СБРОС
+// ПРОФИЛЬ И ВЫХОД
 // ------------------------------------------
 
 profileButton.addEventListener("click", async () => {
-    if (!confirm("Выйти из аккаунта?")) return;
-    const { error } = await supabase.auth.signOut();
-    if (error) errorMessage(error);
+    const edit = confirm(
+        "Изменить имя профиля?\n\n" +
+        "ОК — изменить имя.\n" +
+        "Отмена — выйти из аккаунта."
+    );
+
+    if (edit) {
+        await editProfileName();
+        return;
+    }
+
+    if (confirm("Выйти из аккаунта?")) {
+        const { error } = await supabase.auth.signOut();
+
+        if (error) errorMessage(error);
+    }
 });
 
 function resetApp() {
     currentUser = null;
+    currentProfileName = "";
     initializedUserId = null;
     activeFamilyId = null;
     families = [];
     shoppingLists = [];
     activeListId = null;
+
+    updateProfileButton();
 
     if (realtimeChannel) {
         supabase.removeChannel(realtimeChannel);
@@ -193,6 +289,8 @@ async function initializeApp(user) {
     showApp(true);
     message("");
 
+    await loadMyProfile();
+
     if (invitationToken && !invitationProcessed) {
         invitationProcessed = true;
 
@@ -213,6 +311,7 @@ async function initializeApp(user) {
     await loadFamilies();
     openPage("shoppingSection");
 }
+
 // ------------------------------------------
 // СЕМЬИ
 // ------------------------------------------
@@ -230,6 +329,7 @@ familyToolbar.append(
     familySelector,
     createFamilyButton
 );
+
 familySection.querySelector("h1").after(familyToolbar);
 
 familySelector.addEventListener("change", async () => {
@@ -258,6 +358,7 @@ createFamilyButton.addEventListener("click", async () => {
 
     activeFamilyId = data;
     localStorage.setItem("familyBasketActive_" + currentUser.id, data);
+
     await loadFamilies();
     alert("Семья успешно создана!");
 });
@@ -287,6 +388,7 @@ async function loadFamilies() {
             errorMessage(familyError);
             return;
         }
+
         families = data || [];
     }
 
@@ -299,6 +401,7 @@ async function loadFamilies() {
     }
 
     familySelector.innerHTML = "";
+
     families.forEach(family => {
         const option = element("option", family.name);
         option.value = family.id;
@@ -335,18 +438,49 @@ async function loadFamilyMembers() {
         return;
     }
 
-    familyMembers.appendChild(element("h2", "Участники: " + (data || []).length));
+    const members = data || [];
 
-    (data || []).forEach(member => {
+    familyMembers.appendChild(
+        element("h2", "Участники: " + members.length)
+    );
+
+    if (!members.length) return;
+
+    const memberIds = members.map(member => member.user_id);
+
+    const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", memberIds);
+
+    if (profilesError) {
+        console.error("Не удалось загрузить имена участников:", profilesError);
+    }
+
+    const profileMap = new Map(
+        (profiles || []).map(profile => [
+            profile.id,
+            profile.full_name
+        ])
+    );
+
+    members.forEach(member => {
         const name = member.user_id === currentUser.id
-            ? "Вы"
-            : "Участник " + member.user_id.slice(0, 8);
+            ? (currentProfileName || "Вы")
+            : (profileMap.get(member.user_id)?.trim() || "Имя не указано");
 
         const card = element("div", undefined, "card");
+
         card.append(
             element("strong", name),
-            element("p", member.role === "admin" ? "Администратор" : "Участник")
+            element(
+                "p",
+                member.role === "admin"
+                    ? "Администратор"
+                    : "Участник"
+            )
         );
+
         familyMembers.appendChild(card);
     });
 }
@@ -388,12 +522,14 @@ inviteButton.addEventListener("click", async () => {
         prompt("Скопируйте ссылку для приглашения:", link);
     }
 });
+
 // ------------------------------------------
 // ЗАГРУЗКА СПИСКОВ И ТОВАРОВ
 // ------------------------------------------
 
 async function loadWorkspace() {
     if (workspaceLoading) return;
+
     workspaceLoading = true;
 
     try {
@@ -436,7 +572,9 @@ async function loadWorkspace() {
                 list.products = (items || []).filter(item => item.list_id === list.id);
             });
         } else {
-            shoppingLists.forEach(list => { list.products = []; });
+            shoppingLists.forEach(list => {
+                list.products = [];
+            });
         }
 
         renderLists();
@@ -456,6 +594,7 @@ async function loadWorkspace() {
                 table: "shopping_list_items"
             }, () => loadWorkspace())
             .subscribe();
+
     } catch (error) {
         errorMessage(error);
     } finally {
@@ -505,7 +644,6 @@ function renderLists() {
             () => openList(list.id)
         );
 
-        // Копирование списка вместе с товарами
         const copyButton = makeButton(
             "Копировать список",
             "",
@@ -515,7 +653,6 @@ function renderLists() {
         const deleteButton = makeButton("Удалить список", "", async () => {
             if (!confirm("Удалить список и все его товары?")) return;
 
-            // Сначала удаляем товары, затем сам список.
             const { error: itemsError } = await supabase
                 .from("shopping_list_items")
                 .delete()
@@ -570,6 +707,7 @@ $("addListButton").addEventListener("click", async () => {
 
     await loadWorkspace();
 });
+
 // ------------------------------------------
 // КОПИРОВАНИЕ СПИСКА
 // ------------------------------------------
@@ -696,7 +834,6 @@ async function openList(listId) {
         addButton.disabled = true;
 
         try {
-            // Сохраняем товар в список.
             const { error } = await supabase.from("shopping_list_items").insert({
                 list_id: listId,
                 product_name: name,
@@ -707,7 +844,6 @@ async function openList(listId) {
 
             if (error) throw error;
 
-            // Автоматически добавляем товар в каталог.
             const catalogResult = await ensureCatalogProduct(name, unit);
 
             await loadWorkspace();
@@ -744,7 +880,6 @@ async function ensureCatalogProduct(name, unit) {
     const normalizedName = normalizeProductName(name);
 
     try {
-        // Проверяем товары семьи и общие товары.
         const { data, error } = await supabase
             .from("products")
             .select("id, name, unit, family_id")
@@ -775,6 +910,7 @@ async function ensureCatalogProduct(name, unit) {
         return { ok: false, error };
     }
 }
+
 // ------------------------------------------
 // ОТОБРАЖЕНИЕ ТОВАРОВ
 // ------------------------------------------
