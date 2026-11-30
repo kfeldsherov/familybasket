@@ -755,6 +755,7 @@ async function openList(listId) {
 // ОТОБРАЖЕНИЕ ТОВАРОВ
 // ------------------------------------------
 
+
 function renderProducts(listId, container) {
     const list = shoppingLists.find(item => item.id === listId);
 
@@ -803,30 +804,13 @@ function renderProducts(listId, container) {
 
         const removeButton = element("button", "Удалить");
 
-        
-removeButton.onclick = async () => {
-    if (!confirm("Удалить этот товар?")) return;
+        removeButton.onclick = async () => {
+            if (!confirm("Удалить этот товар?")) return;
 
-    const { error } = await supabase
-        .from("shopping_list_items")
-        .delete()
-        .eq("id", product.id);
-
-    if (error) {
-        errorMessage(error);
-        return;
-    }
-
-    await loadWorkspace();
-    openList(listId);
-};
-
-}
-
-const { error } = await supabase
-    .from("shopping_lists")
-    .delete()
-    .eq("id", list.id);
+            const { error } = await supabase
+                .from("shopping_list_items")
+                .delete()
+                .eq("id", product.id);
 
             if (error) {
                 errorMessage(error);
@@ -841,6 +825,7 @@ const { error } = await supabase
         container.appendChild(row);
     });
 }
+
 
 // ------------------------------------------
 // КАТАЛОГ ПРОДУКТОВ
