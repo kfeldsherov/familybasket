@@ -803,17 +803,24 @@ function renderProducts(listId, container) {
 
         const removeButton = element("button", "Удалить");
 
-        removeButton.onclick = async () => {
-            if (!confirm("Удалить этот товар?")) return;
+        
+removeButton.onclick = async () => {
+    if (!confirm("Удалить этот товар?")) return;
 
-            const { error: itemsError } = await supabase
-    .from("shopping_list_items")
-    .delete()
-    .eq("list_id", list.id);
+    const { error } = await supabase
+        .from("shopping_list_items")
+        .delete()
+        .eq("id", product.id);
 
-if (itemsError) {
-    errorMessage(itemsError);
-    return;
+    if (error) {
+        errorMessage(error);
+        return;
+    }
+
+    await loadWorkspace();
+    openList(listId);
+};
+
 }
 
 const { error } = await supabase
