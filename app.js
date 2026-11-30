@@ -1,4 +1,3 @@
-
 import { supabase } from "./supabase.js";
 
 // ==========================================
@@ -12,9 +11,7 @@ const authEmail = $("authEmail");
 const authPassword = $("authPassword");
 const authMessage = $("authMessage");
 const appRoot = $("app");
-
-const appSections = Array.from(appRoot.children)
-    .filter(el => el !== authSection);
+const appSections = Array.from(appRoot.children).filter(el => el !== authSection);
 
 const listsContainer = $("shoppingLists");
 const familyMembers = $("familyMembers");
@@ -29,9 +26,10 @@ let activeListId = null;
 let realtimeChannel = null;
 let initializedUserId = null;
 let invitationProcessed = false;
+let workspaceLoading = false;
 
-const invitationToken =
-    new URLSearchParams(location.search).get("invite");
+const invitationToken = new URLSearchParams(location.search).get("invite");
+const UNITS = ["шт", "кг", "г", "л", "мл", "уп", "пак", "бут"];
 
 // ------------------------------------------
 // ОБЩИЕ ФУНКЦИИ
@@ -43,7 +41,6 @@ function message(text) {
 
 function showApp(loggedIn) {
     authSection.style.display = loggedIn ? "none" : "block";
-
     appSections.forEach(el => {
         el.style.display = loggedIn ? "" : "none";
     });
@@ -51,26 +48,25 @@ function showApp(loggedIn) {
 
 function element(tag, text, className) {
     const el = document.createElement(tag);
-
     if (text !== undefined) el.textContent = text;
     if (className) el.className = className;
-
     return el;
 }
 
 function errorMessage(error) {
     console.error(error);
-    alert(error.message || "Произошла ошибка");
+    alert(error?.message || "Произошла ошибка");
 }
 
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-    })[char]);
+function normalizeProductName(value) {
+    return String(value || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ru");
+}
+
+function makeButton(text, className, handler) {
+    const button = element("button", text, className);
+    button.type = "button";
+    button.addEventListener("click", handler);
+    return button;
 }
 
 // ------------------------------------------
@@ -81,15 +77,9 @@ const pages = document.querySelectorAll(".page");
 const navItems = document.querySelectorAll(".nav-item");
 
 function openPage(pageId) {
-    pages.forEach(page => {
-        page.classList.toggle("active", page.id === pageId);
-    });
-
+    pages.forEach(page => page.classList.toggle("active", page.id === pageId));
     navItems.forEach(item => {
-        item.classList.toggle(
-            "active",
-            item.dataset.page === pageId
-        );
+        item.classList.toggle("active", item.dataset.page === pageId);
     });
 
     if (pageId === "historySection") loadHistory();
@@ -98,9 +88,7 @@ function openPage(pageId) {
 }
 
 navItems.forEach(button => {
-    button.addEventListener("click", () => {
-        openPage(button.dataset.page);
-    });
+    button.addEventListener("click", () => openPage(button.dataset.page));
 });
 
 // ------------------------------------------
@@ -122,8 +110,7 @@ $("registerButton").addEventListener("click", async () => {
         email,
         password,
         options: {
-            emailRedirectTo:
-                location.origin + location.pathname +
+            emailRedirectTo: location.origin + location.pathname +
                 (invitationToken ? "?invite=" + invitationToken : "")
         }
     });
@@ -156,11 +143,7 @@ $("loginButton").addEventListener("click", async () => {
 
     message("Выполняется вход...");
 
-    const { data, error } =
-        await supabase.auth.signInWithPassword({
-            email,
-            password
-        });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
         message(error.message);
@@ -172,14 +155,12 @@ $("loginButton").addEventListener("click", async () => {
 });
 
 // ------------------------------------------
-// ВЫХОД
+// ВЫХОД И СБРОС
 // ------------------------------------------
 
 profileButton.addEventListener("click", async () => {
     if (!confirm("Выйти из аккаунта?")) return;
-
     const { error } = await supabase.auth.signOut();
-
     if (error) errorMessage(error);
 });
 
@@ -205,18 +186,13 @@ function resetApp() {
 // ------------------------------------------
 
 async function initializeApp(user) {
-    if (!user) return;
-
-    if (initializedUserId === user.id) return;
+    if (!user || initializedUserId === user.id) return;
 
     initializedUserId = user.id;
     currentUser = user;
-
     showApp(true);
     message("");
 
-    // Принимаем приглашение, если пользователь
-    // открыл ссылку с токеном
     if (invitationToken && !invitationProcessed) {
         invitationProcessed = true;
 
@@ -226,55 +202,41 @@ async function initializeApp(user) {
         );
 
         if (error) {
-            alert("Не удалось принять приглашение: " +
-                error.message);
+            alert("Не удалось принять приглашение: " + error.message);
         } else {
             activeFamilyId = data;
-
-            history.replaceState(
-                {},
-                "",
-                location.origin + location.pathname
-            );
-
+            history.replaceState({}, "", location.origin + location.pathname);
             alert("Вы присоединились к семье!");
         }
     }
 
     await loadFamilies();
-
     openPage("shoppingSection");
 }
-
 // ------------------------------------------
 // СЕМЬИ
 // ------------------------------------------
 
 const familySection = $("familySection");
-
 const familyToolbar = element("div", undefined, "card");
 const familySelector = element("select");
 familySelector.id = "familySelector";
 
-const createFamilyButton =
-    element("button", "+ Создать семью", "primary-button");
+const createFamilyButton = element("button", "+ Создать семью", "primary-button");
+createFamilyButton.type = "button";
 
 familyToolbar.append(
     element("h2", "Активная семья"),
     familySelector,
     createFamilyButton
 );
-
 familySection.querySelector("h1").after(familyToolbar);
 
 familySelector.addEventListener("change", async () => {
     activeFamilyId = familySelector.value || null;
 
     if (currentUser && activeFamilyId) {
-        localStorage.setItem(
-            "familyBasketActive_" + currentUser.id,
-            activeFamilyId
-        );
+        localStorage.setItem("familyBasketActive_" + currentUser.id, activeFamilyId);
     }
 
     activeListId = null;
@@ -283,13 +245,11 @@ familySelector.addEventListener("change", async () => {
 
 createFamilyButton.addEventListener("click", async () => {
     const name = prompt("Введите название семьи:");
-
     if (!name || !name.trim()) return;
 
-    const { data, error } = await supabase.rpc(
-        "create_family",
-        { p_name: name.trim() }
-    );
+    const { data, error } = await supabase.rpc("create_family", {
+        p_name: name.trim()
+    });
 
     if (error) {
         errorMessage(error);
@@ -297,14 +257,8 @@ createFamilyButton.addEventListener("click", async () => {
     }
 
     activeFamilyId = data;
-
-    localStorage.setItem(
-        "familyBasketActive_" + currentUser.id,
-        data
-    );
-
+    localStorage.setItem("familyBasketActive_" + currentUser.id, data);
     await loadFamilies();
-
     alert("Семья успешно создана!");
 });
 
@@ -319,9 +273,7 @@ async function loadFamilies() {
         return;
     }
 
-    const ids = [...new Set(
-        (memberships || []).map(item => item.family_id)
-    )];
+    const ids = [...new Set((memberships || []).map(item => item.family_id))];
 
     if (!ids.length) {
         families = [];
@@ -335,13 +287,10 @@ async function loadFamilies() {
             errorMessage(familyError);
             return;
         }
-
         families = data || [];
     }
 
-    const savedFamily = localStorage.getItem(
-        "familyBasketActive_" + currentUser.id
-    );
+    const savedFamily = localStorage.getItem("familyBasketActive_" + currentUser.id);
 
     if (!families.some(f => f.id === activeFamilyId)) {
         activeFamilyId = families.some(f => f.id === savedFamily)
@@ -350,7 +299,6 @@ async function loadFamilies() {
     }
 
     familySelector.innerHTML = "";
-
     families.forEach(family => {
         const option = element("option", family.name);
         option.value = family.id;
@@ -359,11 +307,7 @@ async function loadFamilies() {
 
     if (activeFamilyId) {
         familySelector.value = activeFamilyId;
-
-        localStorage.setItem(
-            "familyBasketActive_" + currentUser.id,
-            activeFamilyId
-        );
+        localStorage.setItem("familyBasketActive_" + currentUser.id, activeFamilyId);
     }
 
     await loadWorkspace();
@@ -377,8 +321,7 @@ async function loadFamilyMembers() {
     familyMembers.innerHTML = "";
 
     if (!activeFamilyId) {
-        familyMembers.textContent =
-            "Сначала создайте или выберите семью.";
+        familyMembers.textContent = "Сначала создайте или выберите семью.";
         return;
     }
 
@@ -392,28 +335,18 @@ async function loadFamilyMembers() {
         return;
     }
 
-    const heading = element(
-        "h2",
-        "Участники: " + data.length
-    );
+    familyMembers.appendChild(element("h2", "Участники: " + (data || []).length));
 
-    familyMembers.appendChild(heading);
-
-    data.forEach(member => {
+    (data || []).forEach(member => {
         const name = member.user_id === currentUser.id
             ? "Вы"
             : "Участник " + member.user_id.slice(0, 8);
 
         const card = element("div", undefined, "card");
-
         card.append(
             element("strong", name),
-            element(
-                "p",
-                member.role === "admin" ? "Администратор" : "Участник"
-            )
+            element("p", member.role === "admin" ? "Администратор" : "Участник")
         );
-
         familyMembers.appendChild(card);
     });
 }
@@ -428,25 +361,18 @@ inviteButton.addEventListener("click", async () => {
         return;
     }
 
-    const { data: token, error } = await supabase.rpc(
-        "create_family_invitation",
-        {
-            p_family_id: activeFamilyId,
-            p_expires_hours: 168
-        }
-    );
+    const { data: token, error } = await supabase.rpc("create_family_invitation", {
+        p_family_id: activeFamilyId,
+        p_expires_hours: 168
+    });
 
     if (error) {
         errorMessage(error);
         return;
     }
 
-    const link =
-        location.origin + location.pathname +
-        "?invite=" + encodeURIComponent(token);
-
-    const invitationText =
-        "Присоединяйся к нашей семье в Семейной корзине: " + link;
+    const link = location.origin + location.pathname + "?invite=" + encodeURIComponent(token);
+    const invitationText = "Присоединяйся к нашей семье в Семейной корзине: " + link;
 
     if (navigator.share) {
         try {
@@ -456,103 +382,85 @@ inviteButton.addEventListener("click", async () => {
                 url: link
             });
         } catch (e) {
-            if (e.name !== "AbortError") {
-                prompt("Скопируйте ссылку:", link);
-            }
+            if (e.name !== "AbortError") prompt("Скопируйте ссылку:", link);
         }
     } else {
         prompt("Скопируйте ссылку для приглашения:", link);
     }
 });
-
 // ------------------------------------------
 // ЗАГРУЗКА СПИСКОВ И ТОВАРОВ
 // ------------------------------------------
 
 async function loadWorkspace() {
-    activeListId = null;
+    if (workspaceLoading) return;
+    workspaceLoading = true;
 
-    if (realtimeChannel) {
-        supabase.removeChannel(realtimeChannel);
-        realtimeChannel = null;
-    }
+    try {
+        activeListId = null;
 
-    if (!activeFamilyId) {
-        shoppingLists = [];
-        renderLists();
-        familyMembers.textContent =
-            "Создайте первую семью, чтобы начать покупки.";
-        return;
-    }
+        if (realtimeChannel) {
+            await supabase.removeChannel(realtimeChannel);
+            realtimeChannel = null;
+        }
 
-    const { data, error } = await supabase
-        .from("shopping_lists")
-        .select("*")
-        .eq("family_id", activeFamilyId)
-        .eq("is_archived", false)
-        .order("created_at", { ascending: false });
+        if (!activeFamilyId) {
+            shoppingLists = [];
+            renderLists();
+            familyMembers.textContent = "Создайте первую семью, чтобы начать покупки.";
+            return;
+        }
 
-    if (error) {
-        errorMessage(error);
-        return;
-    }
+        const { data, error } = await supabase
+            .from("shopping_lists")
+            .select("*")
+            .eq("family_id", activeFamilyId)
+            .eq("is_archived", false)
+            .order("created_at", { ascending: false });
 
-    shoppingLists = data || [];
+        if (error) throw error;
 
-    const listIds = shoppingLists.map(list => list.id);
+        shoppingLists = data || [];
+        const listIds = shoppingLists.map(list => list.id);
 
-    if (listIds.length) {
-        const { data: items, error: itemsError } =
-            await supabase
+        if (listIds.length) {
+            const { data: items, error: itemsError } = await supabase
                 .from("shopping_list_items")
                 .select("*")
                 .in("list_id", listIds)
                 .order("created_at", { ascending: true });
 
-        if (itemsError) {
-            errorMessage(itemsError);
-            return;
+            if (itemsError) throw itemsError;
+
+            shoppingLists.forEach(list => {
+                list.products = (items || []).filter(item => item.list_id === list.id);
+            });
+        } else {
+            shoppingLists.forEach(list => { list.products = []; });
         }
 
-        shoppingLists.forEach(list => {
-            list.products = (items || []).filter(
-                item => item.list_id === list.id
-            );
-        });
-    } else {
-        shoppingLists.forEach(list => {
-            list.products = [];
-        });
-    }
+        renderLists();
+        loadFamilyMembers();
 
-    renderLists();
-    loadFamilyMembers();
-
-    // Подписка на изменения в семье.
-    // Для работы Realtime таблицы должны быть
-    // включены в публикацию supabase_realtime.
-    realtimeChannel = supabase
-        .channel("family-" + activeFamilyId)
-        .on(
-            "postgres_changes",
-            {
+        realtimeChannel = supabase
+            .channel("family-" + activeFamilyId)
+            .on("postgres_changes", {
                 event: "*",
                 schema: "public",
                 table: "shopping_lists",
                 filter: "family_id=eq." + activeFamilyId
-            },
-            () => loadWorkspace()
-        )
-        .on(
-            "postgres_changes",
-            {
+            }, () => loadWorkspace())
+            .on("postgres_changes", {
                 event: "*",
                 schema: "public",
                 table: "shopping_list_items"
-            },
-            () => loadWorkspace()
-        )
-        .subscribe();
+            }, () => loadWorkspace())
+            .subscribe();
+    } catch (error) {
+        errorMessage(error);
+    } finally {
+        workspaceLoading = false;
+    }
 }
 
 // ------------------------------------------
@@ -563,68 +471,75 @@ function renderLists() {
     listsContainer.innerHTML = "";
 
     if (!activeFamilyId) {
-        listsContainer.appendChild(
-            element(
-                "div",
-                "Создайте семью или присоединитесь к существующей.",
-                "card"
-            )
-        );
+        listsContainer.appendChild(element(
+            "div",
+            "Создайте семью или присоединитесь к существующей.",
+            "card"
+        ));
         return;
     }
 
     if (!shoppingLists.length) {
-        listsContainer.appendChild(
-            element(
-                "div",
-                "Пока нет списков. Создайте первый список покупок.",
-                "card"
-            )
-        );
+        listsContainer.appendChild(element(
+            "div",
+            "Пока нет списков. Создайте первый список покупок.",
+            "card"
+        ));
         return;
     }
 
     shoppingLists.forEach(list => {
         const card = element("div", undefined, "card");
-
-        const count = (list.products || []).length;
-        const bought = (list.products || []).filter(
-            item => item.is_purchased
-        ).length;
+        const products = list.products || [];
+        const count = products.length;
+        const bought = products.filter(item => item.is_purchased).length;
 
         card.append(
             element("h2", "🛒 " + list.name),
-            element("p", "Товаров: " + count +
-                " · Куплено: " + bought)
+            element("p", "Товаров: " + count + " · Куплено: " + bought)
         );
 
-        const openButton = element(
-            "button",
+        const openButton = makeButton(
             "Открыть список",
-            "primary-button"
+            "primary-button",
+            () => openList(list.id)
         );
 
-        openButton.onclick = () => openList(list.id);
+        // Копирование списка вместе с товарами
+        const copyButton = makeButton(
+            "Копировать список",
+            "",
+            () => copyList(list.id)
+        );
 
-        const deleteButton = element("button", "Удалить список");
-
-        deleteButton.onclick = async () => {
+        const deleteButton = makeButton("Удалить список", "", async () => {
             if (!confirm("Удалить список и все его товары?")) return;
 
-            const { error } = await supabase
+            // Сначала удаляем товары, затем сам список.
+            const { error: itemsError } = await supabase
+                .from("shopping_list_items")
+                .delete()
+                .eq("list_id", list.id);
+
+            if (itemsError) {
+                errorMessage(itemsError);
+                return;
+            }
+
+            const { error: listError } = await supabase
                 .from("shopping_lists")
                 .delete()
                 .eq("id", list.id);
 
-            if (error) {
-                errorMessage(error);
+            if (listError) {
+                errorMessage(listError);
                 return;
             }
 
             await loadWorkspace();
-        };
+        });
 
-        card.append(openButton, deleteButton);
+        card.append(openButton, copyButton, deleteButton);
         listsContainer.appendChild(card);
     });
 }
@@ -640,16 +555,13 @@ $("addListButton").addEventListener("click", async () => {
     }
 
     const name = prompt("Название списка:");
-
     if (!name || !name.trim()) return;
 
-    const { error } = await supabase
-        .from("shopping_lists")
-        .insert({
-            family_id: activeFamilyId,
-            name: name.trim(),
-            created_by: currentUser.id
-        });
+    const { error } = await supabase.from("shopping_lists").insert({
+        family_id: activeFamilyId,
+        name: name.trim(),
+        created_by: currentUser.id
+    });
 
     if (error) {
         errorMessage(error);
@@ -658,6 +570,61 @@ $("addListButton").addEventListener("click", async () => {
 
     await loadWorkspace();
 });
+// ------------------------------------------
+// КОПИРОВАНИЕ СПИСКА
+// ------------------------------------------
+
+async function copyList(listId) {
+    const sourceList = shoppingLists.find(item => item.id === listId);
+    if (!sourceList) return;
+
+    const suggestedName = sourceList.name + " — копия";
+    const newName = prompt("Название нового списка:", suggestedName);
+
+    if (!newName || !newName.trim()) return;
+
+    const { data: newList, error: listError } = await supabase
+        .from("shopping_lists")
+        .insert({
+            family_id: activeFamilyId,
+            name: newName.trim(),
+            created_by: currentUser.id
+        })
+        .select("id")
+        .single();
+
+    if (listError) {
+        errorMessage(listError);
+        return;
+    }
+
+    const sourceProducts = sourceList.products || [];
+
+    if (sourceProducts.length) {
+        const copiedProducts = sourceProducts.map(product => ({
+            list_id: newList.id,
+            product_id: product.product_id || null,
+            product_name: product.product_name,
+            quantity: product.quantity,
+            unit: product.unit,
+            is_purchased: false,
+            added_by: currentUser.id
+        }));
+
+        const { error: itemsError } = await supabase
+            .from("shopping_list_items")
+            .insert(copiedProducts);
+
+        if (itemsError) {
+            await supabase.from("shopping_lists").delete().eq("id", newList.id);
+            errorMessage(itemsError);
+            return;
+        }
+    }
+
+    await loadWorkspace();
+    alert("Список успешно скопирован!");
+}
 
 // ------------------------------------------
 // ОТКРЫТИЕ СПИСКА
@@ -671,7 +638,6 @@ async function openList(listId) {
     listsContainer.innerHTML = "";
 
     const card = element("div", undefined, "card");
-
     card.appendChild(element("h2", "🛒 " + list.name));
 
     const nameInput = element("input");
@@ -689,22 +655,20 @@ async function openList(listId) {
     const unitSelect = element("select");
     unitSelect.id = "newProductUnit";
 
-    ["шт", "кг", "г", "л", "мл", "уп", "пак", "бут"].forEach(unit => {
+    UNITS.forEach(unit => {
         const option = element("option", unit);
         option.value = unit;
         unitSelect.appendChild(option);
     });
 
-    const addButton = element(
-        "button",
-        "+ Добавить товар",
-        "primary-button"
-    );
+    const addButton = element("button", "+ Добавить товар", "primary-button");
+    addButton.type = "button";
 
     const itemsContainer = element("div");
     itemsContainer.id = "productItems";
 
     const backButton = element("button", "← Назад к спискам");
+    backButton.type = "button";
 
     card.append(
         nameInput,
@@ -720,7 +684,7 @@ async function openList(listId) {
     backButton.onclick = () => renderLists();
 
     addButton.onclick = async () => {
-        const name = nameInput.value.trim();
+        const name = nameInput.value.trim().replace(/\s+/g, " ");
         const quantity = Number(quantityInput.value);
         const unit = unitSelect.value;
 
@@ -729,9 +693,11 @@ async function openList(listId) {
             return;
         }
 
-        const { error } = await supabase
-            .from("shopping_list_items")
-            .insert({
+        addButton.disabled = true;
+
+        try {
+            // Сохраняем товар в список.
+            const { error } = await supabase.from("shopping_list_items").insert({
                 list_id: listId,
                 product_name: name,
                 quantity,
@@ -739,26 +705,82 @@ async function openList(listId) {
                 added_by: currentUser.id
             });
 
-        if (error) {
-            errorMessage(error);
-            return;
-        }
+            if (error) throw error;
 
-        await loadWorkspace();
-        openList(listId);
+            // Автоматически добавляем товар в каталог.
+            const catalogResult = await ensureCatalogProduct(name, unit);
+
+            await loadWorkspace();
+            openList(listId);
+
+            if (!catalogResult.ok) {
+                console.warn(
+                    "Товар добавлен в список, но не в каталог:",
+                    catalogResult.error
+                );
+            }
+        } catch (error) {
+            errorMessage(error);
+        } finally {
+            addButton.disabled = false;
+        }
     };
 
     renderProducts(listId, itemsContainer);
 }
 
 // ------------------------------------------
+// АВТОДОБАВЛЕНИЕ ТОВАРА В КАТАЛОГ
+// ------------------------------------------
+
+async function ensureCatalogProduct(name, unit) {
+    if (!activeFamilyId) {
+        return {
+            ok: false,
+            error: new Error("Не выбрана семья")
+        };
+    }
+
+    const normalizedName = normalizeProductName(name);
+
+    try {
+        // Проверяем товары семьи и общие товары.
+        const { data, error } = await supabase
+            .from("products")
+            .select("id, name, unit, family_id")
+            .or(`family_id.is.null,family_id.eq.${activeFamilyId}`);
+
+        if (error) throw error;
+
+        const exists = (data || []).some(product =>
+            normalizeProductName(product.name) === normalizedName
+        );
+
+        if (exists) return { ok: true, added: false };
+
+        const { error: insertError } = await supabase
+            .from("products")
+            .insert({
+                family_id: activeFamilyId,
+                name: name.trim(),
+                unit
+            });
+
+        if (insertError) throw insertError;
+
+        return { ok: true, added: true };
+
+    } catch (error) {
+        console.error("Не удалось добавить товар в каталог:", error);
+        return { ok: false, error };
+    }
+}
+// ------------------------------------------
 // ОТОБРАЖЕНИЕ ТОВАРОВ
 // ------------------------------------------
 
-
 function renderProducts(listId, container) {
     const list = shoppingLists.find(item => item.id === listId);
-
     if (!list) return;
 
     (list.products || []).forEach(product => {
@@ -776,9 +798,7 @@ function renderProducts(listId, container) {
                 .update({
                     is_purchased: purchased,
                     purchased_by: purchased ? currentUser.id : null,
-                    purchased_at: purchased
-                        ? new Date().toISOString()
-                        : null
+                    purchased_at: purchased ? new Date().toISOString() : null
                 })
                 .eq("id", product.id);
 
@@ -793,8 +813,7 @@ function renderProducts(listId, container) {
 
         const label = element(
             "span",
-            product.product_name + " — " +
-            product.quantity + " " + product.unit
+            product.product_name + " — " + product.quantity + " " + product.unit
         );
 
         if (product.is_purchased) {
@@ -803,6 +822,7 @@ function renderProducts(listId, container) {
         }
 
         const removeButton = element("button", "Удалить");
+        removeButton.type = "button";
 
         removeButton.onclick = async () => {
             if (!confirm("Удалить этот товар?")) return;
@@ -826,24 +846,28 @@ function renderProducts(listId, container) {
     });
 }
 
-
 // ------------------------------------------
 // КАТАЛОГ ПРОДУКТОВ
 // ------------------------------------------
 
 async function loadCatalog() {
     const container = $("productCategories");
-    const search = $("productSearch").value.trim().toLowerCase();
+    const searchInput = $("productSearch");
 
+    if (!container || !searchInput) return;
+
+    const search = searchInput.value.trim().toLocaleLowerCase("ru");
     container.innerHTML = "";
 
-    const { data, error } = await supabase
+    let query = supabase
         .from("products")
-        .select("id, name, unit, family_id, category_id")
-        .or(activeFamilyId
-            ? `family_id.is.null,family_id.eq.${activeFamilyId}`
-            : "family_id.is.null")
-        .order("name");
+        .select("id, name, unit, family_id, category_id");
+
+    query = query.or(activeFamilyId
+        ? `family_id.is.null,family_id.eq.${activeFamilyId}`
+        : "family_id.is.null");
+
+    const { data, error } = await query.order("name");
 
     if (error) {
         errorMessage(error);
@@ -851,13 +875,11 @@ async function loadCatalog() {
     }
 
     const products = (data || []).filter(product =>
-        product.name.toLowerCase().includes(search)
+        String(product.name || "").toLocaleLowerCase("ru").includes(search)
     );
 
     if (!products.length) {
-        container.appendChild(
-            element("p", "Продукты не найдены.")
-        );
+        container.appendChild(element("p", "Продукты не найдены."));
         return;
     }
 
@@ -900,10 +922,8 @@ async function loadHistory() {
         return;
     }
 
-    if (!data.length) {
-        container.appendChild(
-            element("p", "История покупок пока пуста.")
-        );
+    if (!data || !data.length) {
+        container.appendChild(element("p", "История покупок пока пуста."));
         return;
     }
 
@@ -916,10 +936,7 @@ async function loadHistory() {
 
         card.append(
             element("strong", item.product_name),
-            element(
-                "p",
-                item.quantity + " " + item.unit
-            ),
+            element("p", item.quantity + " " + item.unit),
             element("small", date)
         );
 
@@ -938,9 +955,7 @@ supabase.auth.onAuthStateChange((event, session) => {
     }
 
     if (session?.user) {
-        setTimeout(() => {
-            initializeApp(session.user);
-        }, 0);
+        setTimeout(() => initializeApp(session.user), 0);
     }
 });
 
