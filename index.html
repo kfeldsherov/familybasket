@@ -1,7 +1,6 @@
 
 <!DOCTYPE html>
 <html lang="ru">
-    
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,35 +12,36 @@
 <body>
     <div id="app">
         <section id="authSection" class="auth-section">
-    <div class="card">
-        <h2>🛒 Семейная корзина</h2>
-        <p>Войдите или создайте аккаунт</p>
+            <div class="card">
+                <h2>🛒 Семейная корзина</h2>
+                <p>Войдите или создайте аккаунт</p>
 
-        <input
-            id="authEmail"
-            type="email"
-            placeholder="Ваш e-mail"
-            autocomplete="email"
-        >
+                <input
+                    id="authEmail"
+                    type="email"
+                    placeholder="Ваш e-mail"
+                    autocomplete="email"
+                >
 
-        <input
-            id="authPassword"
-            type="password"
-            placeholder="Пароль (не менее 6 символов)"
-            autocomplete="current-password"
-        >
+                <input
+                    id="authPassword"
+                    type="password"
+                    placeholder="Пароль (не менее 6 символов)"
+                    autocomplete="current-password"
+                >
 
-        <button id="loginButton" class="primary-button">
-            Войти
-        </button>
+                <button id="loginButton" class="primary-button">
+                    Войти
+                </button>
 
-        <button id="registerButton" class="primary-button">
-            Зарегистрироваться
-        </button>
+                <button id="registerButton" class="primary-button">
+                    Зарегистрироваться
+                </button>
 
-        <p id="authMessage"></p>
-    </div>
-</section>
+                <p id="authMessage"></p>
+            </div>
+        </section>
+
         <header class="header">
             <div class="logo">🛒 Семейная корзина</div>
             <button id="profileButton" class="profile-button">👤</button>
@@ -53,10 +53,12 @@
                     <h1>Мои покупки</h1>
                     <p>Всё необходимое для вашей семьи</p>
                 </div>
+
                 <div class="list-header">
                     <h2>Мои списки</h2>
                     <button id="addListButton">+ Новый список</button>
                 </div>
+
                 <div id="shoppingLists"></div>
             </section>
 
