@@ -644,14 +644,41 @@ function renderLists() {
             () => openList(list.id)
         );
 
-        const copyButton = makeButton(
+                const copyButton = makeButton(
             "Копировать список",
-            "",
+            "list-action-button copy-list-button",
             () => copyList(list.id)
         );
 
-        const deleteButton = makeButton("Удалить список", "", async () => {
-            if (!confirm("Удалить список и все его товары?")) return;
+        const deleteButton = makeButton(
+            "Удалить список",
+            "list-action-button delete-list-button",
+            async () => {
+                if (!confirm("Удалить список и все его товары?")) return;
+
+                const { error: itemsError } = await supabase
+                    .from("shopping_list_items")
+                    .delete()
+                    .eq("list_id", list.id);
+
+                if (itemsError) {
+                    errorMessage(itemsError);
+                    return;
+                }
+
+                const { error: listError } = await supabase
+                    .from("shopping_lists")
+                    .delete()
+                    .eq("id", list.id);
+
+                if (listError) {
+                    errorMessage(listError);
+                    return;
+                }
+
+                await loadWorkspace();
+            }
+        );
 
             const { error: itemsError } = await supabase
                 .from("shopping_list_items")
