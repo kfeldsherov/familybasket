@@ -680,28 +680,7 @@ function renderLists() {
             }
         );
 
-            const { error: itemsError } = await supabase
-                .from("shopping_list_items")
-                .delete()
-                .eq("list_id", list.id);
-
-            if (itemsError) {
-                errorMessage(itemsError);
-                return;
-            }
-
-            const { error: listError } = await supabase
-                .from("shopping_lists")
-                .delete()
-                .eq("id", list.id);
-
-            if (listError) {
-                errorMessage(listError);
-                return;
-            }
-
-            await loadWorkspace();
-        });
+            
 
         card.append(openButton, copyButton, deleteButton);
         listsContainer.appendChild(card);
