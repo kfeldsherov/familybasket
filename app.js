@@ -1,4 +1,5 @@
 
+
 import { supabase } from "./supabase.js";
 
 // ==========================================
@@ -644,7 +645,7 @@ function renderLists() {
             () => openList(list.id)
         );
 
-                const copyButton = makeButton(
+        const copyButton = makeButton(
             "Копировать список",
             "list-action-button copy-list-button",
             () => copyList(list.id)
@@ -679,8 +680,6 @@ function renderLists() {
                 await loadWorkspace();
             }
         );
-
-            
 
         card.append(openButton, copyButton, deleteButton);
         listsContainer.appendChild(card);
@@ -925,7 +924,16 @@ function renderProducts(listId, container) {
     const list = shoppingLists.find(item => item.id === listId);
     if (!list) return;
 
-    (list.products || []).forEach(product => {
+    // Сначала показываем некупленные товары,
+    // затем все купленные товары внизу списка.
+    const products = list.products || [];
+
+    const sortedProducts = [
+        ...products.filter(product => !product.is_purchased),
+        ...products.filter(product => product.is_purchased)
+    ];
+
+    sortedProducts.forEach(product => {
         const row = element("div", undefined, "product-row");
 
         const checkbox = element("input");
