@@ -328,4 +328,24 @@ button:active {
   .product-row {
     gap: 7px;
   }
+} 
+/* КНОПКИ ДЕЙСТВИЙ СО СПИСКОМ */
+#shoppingLists .list-action-button {
+  display: block;
+  width: 100%;
+  padding: 15px 20px;
+  border: none;
+  border-radius: 14px;
+  font-weight: 700;
+  margin-top: 10px;
+}
+
+#shoppingLists .copy-list-button {
+  background: #FFF0B8;
+  color: #806000;
+}
+
+#shoppingLists .delete-list-button {
+  background: #F8DDE2;
+  color: #A84355;
 }
