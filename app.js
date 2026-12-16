@@ -1,5 +1,6 @@
 
 
+
 import { supabase } from "./supabase.js";
 
 // ==========================================
@@ -12,6 +13,13 @@ const authSection = $("authSection");
 const authEmail = $("authEmail");
 const authPassword = $("authPassword");
 const authMessage = $("authMessage");
+const authLoginPanel = $("authLoginPanel");
+const passwordResetPanel = $("passwordResetPanel");
+const newPasswordInput = $("newPassword");
+const confirmNewPasswordInput = $("confirmNewPassword");
+const passwordResetMessage = $("passwordResetMessage");
+let isPasswordRecoveryMode = false;
+
 const appRoot = $("app");
 const appSections = Array.from(appRoot.children).filter(el => el !== authSection);
 
@@ -47,6 +55,23 @@ function showApp(loggedIn) {
     appSections.forEach(el => {
         el.style.display = loggedIn ? "" : "none";
     });
+}
+
+function showLoginPanel() {
+    isPasswordRecoveryMode = false;
+    authLoginPanel.style.display = "block";
+    passwordResetPanel.style.display = "none";
+    showApp(false);
+}
+
+function showPasswordResetPanel() {
+    isPasswordRecoveryMode = true;
+    showApp(false);
+    authLoginPanel.style.display = "none";
+    passwordResetPanel.style.display = "block";
+    passwordResetMessage.textContent = "";
+    newPasswordInput.value = "";
+    confirmNewPasswordInput.value = "";
 }
 
 function element(tag, text, className) {
@@ -236,6 +261,73 @@ $("loginButton").addEventListener("click", async () => {
 });
 
 // ------------------------------------------
+// ВОССТАНОВЛЕНИЕ ПАРОЛЯ
+// ------------------------------------------
+
+$("forgotPasswordButton").addEventListener("click", async () => {
+    const email = authEmail.value.trim();
+
+    if (!email) {
+        message("Сначала введите адрес электронной почты.");
+        authEmail.focus();
+        return;
+    }
+
+    message("Отправляем письмо для восстановления...");
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: location.origin + location.pathname
+    });
+
+    if (error) {
+        message("Не удалось отправить письмо: " + error.message);
+        return;
+    }
+
+    message("Если аккаунт с таким адресом существует, на почту отправлена ссылка для восстановления пароля. Проверьте также папку «Спам».");
+});
+
+$("backToLoginButton").addEventListener("click", () => {
+    showLoginPanel();
+    passwordResetMessage.textContent = "";
+});
+
+$("saveNewPasswordButton").addEventListener("click", async () => {
+    const password = newPasswordInput.value;
+    const confirmation = confirmNewPasswordInput.value;
+
+    if (password.length < 6) {
+        passwordResetMessage.textContent = "Пароль должен содержать не менее 6 символов.";
+        return;
+    }
+
+    if (password !== confirmation) {
+        passwordResetMessage.textContent = "Пароли не совпадают. Проверьте оба поля.";
+        return;
+    }
+
+    passwordResetMessage.textContent = "Сохраняем новый пароль...";
+
+    const { error } = await supabase.auth.updateUser({ password });
+
+    if (error) {
+        passwordResetMessage.textContent = "Не удалось изменить пароль: " + error.message;
+        return;
+    }
+
+    isPasswordRecoveryMode = false;
+    const { error: signOutError } = await supabase.auth.signOut();
+
+    if (signOutError) {
+        console.error("Не удалось завершить сессию восстановления:", signOutError);
+    }
+
+    showLoginPanel();
+    authPassword.value = "";
+    message("Пароль успешно изменён. Теперь войдите с новым паролем.");
+});
+
+// ------------------------------------------
 // ПРОФИЛЬ И ВЫХОД
 // ------------------------------------------
 
@@ -274,7 +366,7 @@ function resetApp() {
         realtimeChannel = null;
     }
 
-    showApp(false);
+    showLoginPanel();
     message("");
 }
 
@@ -1099,10 +1191,18 @@ async function loadHistory() {
 // ------------------------------------------
 
 supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+        showPasswordResetPanel();
+        history.replaceState({}, "", location.origin + location.pathname);
+        return;
+    }
+
     if (event === "SIGNED_OUT") {
         resetApp();
         return;
     }
+
+    if (isPasswordRecoveryMode) return;
 
     if (session?.user) {
         setTimeout(() => initializeApp(session.user), 0);
@@ -1110,16 +1210,32 @@ supabase.auth.onAuthStateChange((event, session) => {
 });
 
 (async function startApp() {
-    showApp(false);
+    const queryParams = new URLSearchParams(location.search);
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const recoveryLink =
+        queryParams.get("type") === "recovery" ||
+        queryParams.get("token_type") === "recovery" ||
+        hashParams.get("type") === "recovery" ||
+        hashParams.get("token_type") === "recovery";
+
+    if (recoveryLink) {
+        showPasswordResetPanel();
+    } else {
+        showLoginPanel();
+    }
 
     const { data, error } = await supabase.auth.getSession();
 
     if (error) {
-        message("Ошибка проверки авторизации: " + error.message);
+        if (isPasswordRecoveryMode) {
+            passwordResetMessage.textContent = "Не удалось проверить ссылку восстановления: " + error.message;
+        } else {
+            message("Ошибка проверки авторизации: " + error.message);
+        }
         return;
     }
 
-    if (data.session?.user) {
+    if (data.session?.user && !isPasswordRecoveryMode) {
         await initializeApp(data.session.user);
     }
 })();
