@@ -26,6 +26,61 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* ВОССТАНОВЛЕНИЕ ПАРОЛЯ */
+
+.auth-section {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.auth-section .card {
+  width: 100%;
+  max-width: 420px;
+}
+
+.auth-section input {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.auth-section .primary-button {
+  margin-top: 8px;
+}
+
+.auth-secondary-button {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: #F1F5F2;
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+#authMessage,
+#passwordResetMessage {
+  margin-top: 14px;
+  margin-bottom: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+#passwordResetPanel h2 {
+  margin-bottom: 10px;
+}
+
+#passwordResetPanel p {
+  line-height: 1.5;
+}
+
+
 button, input {
   font: inherit;
 }
