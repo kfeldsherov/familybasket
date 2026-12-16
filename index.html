@@ -3,9 +3,9 @@
 <html lang="ru">
 <head>
     <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Семейная корзина">
-<meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Семейная корзина">
+    <meta name="theme-color" content="#ffffff">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f5faf6">
@@ -15,8 +15,11 @@
 </head>
 <body>
     <div id="app">
+
+        <!-- АВТОРИЗАЦИЯ -->
         <section id="authSection" class="auth-section">
-            <div class="card">
+
+            <div class="card" id="authLoginPanel">
                 <h2>🛒 Семейная корзина</h2>
                 <p>Войдите или создайте аккаунт</p>
 
@@ -38,21 +41,77 @@
                     Войти
                 </button>
 
+                <button
+                    id="forgotPasswordButton"
+                    class="auth-secondary-button"
+                    type="button"
+                >
+                    Забыли пароль?
+                </button>
+
                 <button id="registerButton" class="primary-button">
                     Зарегистрироваться
                 </button>
 
                 <p id="authMessage"></p>
             </div>
+
+            <!-- ВОССТАНОВЛЕНИЕ ПАРОЛЯ -->
+            <div class="card" id="passwordResetPanel" style="display:none;">
+
+                <h2>Восстановление пароля</h2>
+
+                <p>
+                    Придумайте новый пароль для своей учётной записи.
+                </p>
+
+                <input
+                    id="newPassword"
+                    type="password"
+                    placeholder="Новый пароль (не менее 6 символов)"
+                    autocomplete="new-password"
+                >
+
+                <input
+                    id="confirmNewPassword"
+                    type="password"
+                    placeholder="Повторите новый пароль"
+                    autocomplete="new-password"
+                >
+
+                <button
+                    id="saveNewPasswordButton"
+                    class="primary-button"
+                    type="button"
+                >
+                    Сохранить новый пароль
+                </button>
+
+                <button
+                    id="backToLoginButton"
+                    class="auth-secondary-button"
+                    type="button"
+                >
+                    Вернуться ко входу
+                </button>
+
+                <p id="passwordResetMessage"></p>
+
+            </div>
+
         </section>
 
+        <!-- ШАПКА ПРИЛОЖЕНИЯ -->
         <header class="header">
             <div class="logo">🛒 Семейная корзина</div>
             <button id="profileButton" class="profile-button">👤</button>
         </header>
 
         <main>
+
+            <!-- ПОКУПКИ -->
             <section id="shoppingSection" class="page active">
+
                 <div class="welcome">
                     <h1>Мои покупки</h1>
                     <p>Всё необходимое для вашей семьи</p>
@@ -64,34 +123,88 @@
                 </div>
 
                 <div id="shoppingLists"></div>
+
             </section>
 
+            <!-- КАТАЛОГ -->
             <section id="catalogSection" class="page">
+
                 <h1>Каталог продуктов</h1>
-                <input id="productSearch" type="search" placeholder="Найти продукт...">
+
+                <input
+                    id="productSearch"
+                    type="search"
+                    placeholder="Найти продукт..."
+                >
+
                 <div id="productCategories"></div>
+
             </section>
 
+            <!-- ИСТОРИЯ -->
             <section id="historySection" class="page">
+
                 <h1>История покупок</h1>
+
                 <div id="purchaseHistory"></div>
+
             </section>
 
+            <!-- СЕМЬЯ -->
             <section id="familySection" class="page">
+
                 <h1>Моя семья</h1>
+
                 <div id="familyMembers"></div>
-                <button id="inviteButton">Пригласить участника</button>
+
+                <button id="inviteButton">
+                    Пригласить участника
+                </button>
+
             </section>
+
         </main>
 
+        <!-- НИЖНЯЯ НАВИГАЦИЯ -->
         <nav class="bottom-nav">
-            <button data-page="shoppingSection" class="nav-item active">🛒<span>Покупки</span></button>
-            <button data-page="catalogSection" class="nav-item">🥬<span>Каталог</span></button>
-            <button data-page="historySection" class="nav-item">📋<span>История</span></button>
-            <button data-page="familySection" class="nav-item">👨‍👩‍👧<span>Семья</span></button>
+
+            <button
+                data-page="shoppingSection"
+                class="nav-item active"
+            >
+                🛒
+                <span>Покупки</span>
+            </button>
+
+            <button
+                data-page="catalogSection"
+                class="nav-item"
+            >
+                🥬
+                <span>Каталог</span>
+            </button>
+
+            <button
+                data-page="historySection"
+                class="nav-item"
+            >
+                📋
+                <span>История</span>
+            </button>
+
+            <button
+                data-page="familySection"
+                class="nav-item"
+            >
+                👨‍👩‍👧
+                <span>Семья</span>
+            </button>
+
         </nav>
+
     </div>
 
     <script type="module" src="app.js"></script>
+
 </body>
 </html>
